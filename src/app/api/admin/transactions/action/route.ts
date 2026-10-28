@@ -75,6 +75,7 @@ export async function POST(req: NextRequest) {
           amountInINR: depositAmountInINR,
           asset: transaction.asset,
           referenceId: transaction.referenceId,
+          cryptoAmount: transaction.asset !== "INR" ? transaction.amount : undefined,
         });
       }
     } else if (action === "reject") {

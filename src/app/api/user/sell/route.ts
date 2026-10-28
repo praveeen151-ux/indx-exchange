@@ -109,6 +109,7 @@ export async function POST(req: NextRequest) {
       amountInINR: expectedINR,
       asset,
       referenceId: refId,
+      cryptoAmount: amount,
     });
 
     return NextResponse.json({

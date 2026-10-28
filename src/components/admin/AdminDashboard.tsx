@@ -39,6 +39,9 @@ import {
   ShieldCheck,
   Copy,
   Check,
+  Gift,
+  Plus,
+  Award,
 } from "lucide-react";
 
 interface AdminDashboardProps {
@@ -49,7 +52,7 @@ interface AdminDashboardProps {
 export default function AdminDashboard({ adminUser, onLogout }: AdminDashboardProps) {
   // Navigation tab state
   const [activeTab, setActiveTab] = useState<
-    "overview" | "users" | "deposits" | "withdrawals" | "transfers" | "transactions" | "wallets" | "rates" | "limits" | "depositSettings" | "settings" | "userDetails"
+    "overview" | "users" | "deposits" | "withdrawals" | "transfers" | "transactions" | "wallets" | "rates" | "limits" | "depositSettings" | "referralSettings" | "settings" | "userDetails"
   >("overview");
 
   // Load last active tab from localStorage on mount
@@ -113,6 +116,81 @@ export default function AdminDashboard({ adminUser, onLogout }: AdminDashboardPr
   const [showNewPass, setShowNewPass] = useState(false);
   const [savingAdminSettings, setSavingAdminSettings] = useState(false);
   const [adminSettingsAlert, setAdminSettingsAlert] = useState<{ type: "success" | "error"; msg: string } | null>(null);
+
+  // Referral & Commission Settings state
+  const [refSubTab, setRefSubTab] = useState<"deposits" | "sells">("deposits");
+
+  // Deposit Settings states
+  const [refIsDepositEnabled, setRefIsDepositEnabled] = useState(true);
+  const [refDepositRewardMode, setRefDepositRewardMode] = useState<
+    "slabs_preferred" | "slabs_only" | "levels_only"
+  >("slabs_preferred");
+  const [refDepositSlabs, setRefDepositSlabs] = useState<
+    {
+      minAmount: number;
+      asset: "USDT" | "INR" | "ANY";
+      appliesTo: "all" | "first_only" | "all_deposits" | "first_deposit";
+      levelRewards: { level: number; amountInINR: number }[];
+      title?: string;
+    }[]
+  >([
+    {
+      minAmount: 1500,
+      asset: "USDT",
+      appliesTo: "all",
+      title: "1500 USDT Deposit Reward",
+      levelRewards: [
+        { level: 1, amountInINR: 200 },
+        { level: 2, amountInINR: 100 },
+        { level: 3, amountInINR: 50 },
+      ],
+    },
+  ]);
+  const [refDepositLevels, setRefDepositLevels] = useState<
+    { level: number; type: "percentage" | "fixed"; amount: number }[]
+  >([
+    { level: 1, type: "percentage", amount: 5 },
+    { level: 2, type: "percentage", amount: 3 },
+    { level: 3, type: "percentage", amount: 1 },
+  ]);
+
+  // Sell Settings states
+  const [refIsSellEnabled, setRefIsSellEnabled] = useState(true);
+  const [refSellRewardMode, setRefSellRewardMode] = useState<
+    "slabs_preferred" | "slabs_only" | "levels_only"
+  >("slabs_preferred");
+  const [refSellSlabs, setRefSellSlabs] = useState<
+    {
+      minAmount: number;
+      asset: "USDT" | "INR" | "ANY";
+      appliesTo: "all" | "first_only" | "all_deposits" | "first_deposit";
+      levelRewards: { level: number; amountInINR: number }[];
+      title?: string;
+    }[]
+  >([
+    {
+      minAmount: 1500,
+      asset: "USDT",
+      appliesTo: "all",
+      title: "1500 USDT Sell Reward",
+      levelRewards: [
+        { level: 1, amountInINR: 200 },
+        { level: 2, amountInINR: 100 },
+        { level: 3, amountInINR: 50 },
+      ],
+    },
+  ]);
+  const [refSellLevels, setRefSellLevels] = useState<
+    { level: number; type: "percentage" | "fixed"; amount: number }[]
+  >([
+    { level: 1, type: "percentage", amount: 5 },
+    { level: 2, type: "percentage", amount: 3 },
+    { level: 3, type: "percentage", amount: 1 },
+  ]);
+
+  const [fetchingReferralSettings, setFetchingReferralSettings] = useState(false);
+  const [savingReferralSettings, setSavingReferralSettings] = useState(false);
+  const [referralSettingsAlert, setReferralSettingsAlert] = useState<{ type: "success" | "error"; msg: string } | null>(null);
 
   // Search & Filters
   const [searchTerm, setSearchTerm] = useState("");
@@ -487,6 +565,202 @@ export default function AdminDashboard({ adminUser, onLogout }: AdminDashboardPr
       fetchDepositSettings();
     }
   }, [depositAssetType, activeTab]);
+
+  // Fetch Referral & Commission Settings when referralSettings tab is opened
+  useEffect(() => {
+    const fetchReferralSettings = async () => {
+      setFetchingReferralSettings(true);
+      setReferralSettingsAlert(null);
+      try {
+        const res = await fetch("/api/admin/referral-settings", { cache: "no-store" });
+        const data = await res.json();
+        if (data.success && data.settings) {
+          if (typeof data.settings.isDepositCommissionEnabled === "boolean") {
+            setRefIsDepositEnabled(data.settings.isDepositCommissionEnabled);
+          }
+          if (data.settings.depositRewardMode) {
+            setRefDepositRewardMode(data.settings.depositRewardMode);
+          }
+          if (Array.isArray(data.settings.depositSlabs)) {
+            setRefDepositSlabs(data.settings.depositSlabs);
+          }
+          if (Array.isArray(data.settings.depositLevels)) {
+            setRefDepositLevels(data.settings.depositLevels);
+          } else if (Array.isArray(data.settings.levels)) {
+            setRefDepositLevels(data.settings.levels);
+          }
+
+          if (typeof data.settings.isSellCommissionEnabled === "boolean") {
+            setRefIsSellEnabled(data.settings.isSellCommissionEnabled);
+          }
+          if (data.settings.sellRewardMode) {
+            setRefSellRewardMode(data.settings.sellRewardMode);
+          }
+          if (Array.isArray(data.settings.sellSlabs)) {
+            setRefSellSlabs(data.settings.sellSlabs);
+          }
+          if (Array.isArray(data.settings.sellLevels)) {
+            setRefSellLevels(data.settings.sellLevels);
+          } else if (Array.isArray(data.settings.levels)) {
+            setRefSellLevels(data.settings.levels);
+          }
+        }
+      } catch (err) {
+        console.error("Fetch referral settings error:", err);
+      } finally {
+        setFetchingReferralSettings(false);
+      }
+    };
+
+    if (activeTab === "referralSettings") {
+      fetchReferralSettings();
+    }
+  }, [activeTab]);
+
+  // Handle Save Referral & Commission Settings
+  const handleSaveReferralSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingReferralSettings(true);
+    setReferralSettingsAlert(null);
+
+    try {
+      const res = await adminFetch("/api/admin/referral-settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          isDepositCommissionEnabled: refIsDepositEnabled,
+          depositRewardMode: refDepositRewardMode,
+          depositSlabs: refDepositSlabs,
+          depositLevels: refDepositLevels,
+
+          isSellCommissionEnabled: refIsSellEnabled,
+          sellRewardMode: refSellRewardMode,
+          sellSlabs: refSellSlabs,
+          sellLevels: refSellLevels,
+
+          levels: refDepositLevels,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setReferralSettingsAlert({
+          type: "success",
+          msg: "Referral deposit and sell commission settings saved successfully!",
+        });
+        if (data.settings) {
+          if (Array.isArray(data.settings.depositLevels)) setRefDepositLevels(data.settings.depositLevels);
+          if (Array.isArray(data.settings.depositSlabs)) setRefDepositSlabs(data.settings.depositSlabs);
+          if (Array.isArray(data.settings.sellLevels)) setRefSellLevels(data.settings.sellLevels);
+          if (Array.isArray(data.settings.sellSlabs)) setRefSellSlabs(data.settings.sellSlabs);
+        }
+      } else {
+        setReferralSettingsAlert({
+          type: "error",
+          msg: data.message || "Failed to save referral settings.",
+        });
+      }
+    } catch (err) {
+      setReferralSettingsAlert({
+        type: "error",
+        msg: "Network error saving referral settings.",
+      });
+    } finally {
+      setSavingReferralSettings(false);
+    }
+  };
+
+  const handleAddRefLevel = (type: "deposits" | "sells") => {
+    const list = type === "deposits" ? refDepositLevels : refSellLevels;
+    const nextLvl = list.length > 0 ? Math.max(...list.map((l) => l.level)) + 1 : 1;
+    const updated = [...list, { level: nextLvl, type: "percentage" as const, amount: 1 }];
+    if (type === "deposits") setRefDepositLevels(updated);
+    else setRefSellLevels(updated);
+  };
+
+  const handleRemoveRefLevel = (type: "deposits" | "sells", index: number) => {
+    const list = type === "deposits" ? refDepositLevels : refSellLevels;
+    if (list.length <= 1) return;
+    const updated = list.filter((_, i) => i !== index);
+    if (type === "deposits") setRefDepositLevels(updated);
+    else setRefSellLevels(updated);
+  };
+
+  const handleRefLevelChange = (type: "deposits" | "sells", index: number, field: string, val: any) => {
+    const list = type === "deposits" ? refDepositLevels : refSellLevels;
+    const updated = [...list];
+    (updated[index] as any)[field] = val;
+    if (type === "deposits") setRefDepositLevels(updated);
+    else setRefSellLevels(updated);
+  };
+
+  const handleAddSlab = (type: "deposits" | "sells") => {
+    const newSlab = {
+      minAmount: 1500,
+      asset: "USDT" as const,
+      appliesTo: "all" as const,
+      title: type === "deposits" ? "1500 USDT Deposit Reward" : "1500 USDT Sell Reward",
+      levelRewards: [
+        { level: 1, amountInINR: 200 },
+        { level: 2, amountInINR: 100 },
+        { level: 3, amountInINR: 50 },
+      ],
+    };
+    if (type === "deposits") setRefDepositSlabs([...refDepositSlabs, newSlab]);
+    else setRefSellSlabs([...refSellSlabs, newSlab]);
+  };
+
+  const handleRemoveSlab = (type: "deposits" | "sells", index: number) => {
+    if (type === "deposits") {
+      setRefDepositSlabs(refDepositSlabs.filter((_, i) => i !== index));
+    } else {
+      setRefSellSlabs(refSellSlabs.filter((_, i) => i !== index));
+    }
+  };
+
+  const handleSlabChange = (type: "deposits" | "sells", index: number, field: string, val: any) => {
+    const list = type === "deposits" ? refDepositSlabs : refSellSlabs;
+    const updated = [...list];
+    (updated[index] as any)[field] = val;
+    if (type === "deposits") setRefDepositSlabs(updated);
+    else setRefSellSlabs(updated);
+  };
+
+  const handleSlabRewardChange = (type: "deposits" | "sells", slabIndex: number, levelNum: number, amount: number) => {
+    const list = type === "deposits" ? refDepositSlabs : refSellSlabs;
+    const updated = [...list];
+    const currentRewards = [...(updated[slabIndex].levelRewards || [])];
+    const rIdx = currentRewards.findIndex((r) => r.level === levelNum);
+    if (rIdx >= 0) {
+      currentRewards[rIdx] = { ...currentRewards[rIdx], amountInINR: Math.max(0, amount) };
+    } else {
+      currentRewards.push({ level: levelNum, amountInINR: Math.max(0, amount) });
+    }
+    currentRewards.sort((a, b) => a.level - b.level);
+    updated[slabIndex].levelRewards = currentRewards;
+    if (type === "deposits") setRefDepositSlabs(updated);
+    else setRefSellSlabs(updated);
+  };
+
+  const handleAddSlabRewardLevel = (type: "deposits" | "sells", slabIndex: number) => {
+    const list = type === "deposits" ? refDepositSlabs : refSellSlabs;
+    const updated = [...list];
+    const currentRewards = updated[slabIndex].levelRewards || [];
+    const nextLvl = currentRewards.length > 0 ? Math.max(...currentRewards.map((r) => r.level)) + 1 : 1;
+    updated[slabIndex].levelRewards = [...currentRewards, { level: nextLvl, amountInINR: 0 }];
+    if (type === "deposits") setRefDepositSlabs(updated);
+    else setRefSellSlabs(updated);
+  };
+
+  const handleRemoveSlabRewardLevel = (type: "deposits" | "sells", slabIndex: number, levelNum: number) => {
+    const list = type === "deposits" ? refDepositSlabs : refSellSlabs;
+    const updated = [...list];
+    updated[slabIndex].levelRewards = (updated[slabIndex].levelRewards || []).filter(
+      (r) => r.level !== levelNum
+    );
+    if (type === "deposits") setRefDepositSlabs(updated);
+    else setRefSellSlabs(updated);
+  };
 
   // Handle Balance Adjustment submit
   const handleBalanceSubmit = async (e: React.FormEvent) => {
@@ -975,6 +1249,19 @@ export default function AdminDashboard({ adminUser, onLogout }: AdminDashboardPr
 
             <button
               type="button"
+              onClick={() => setActiveTab("referralSettings")}
+              className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl font-medium text-xs transition-all cursor-pointer ${
+                activeTab === "referralSettings"
+                  ? "bg-[#31A9F6] text-white font-bold shadow-[0_4px_15px_rgba(49,169,246,0.3)]"
+                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
+              }`}
+            >
+              <Gift className="w-4 h-4 text-emerald-400" />
+              <span>Referral & Rewards</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveTab("settings")}
               className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl font-medium text-xs transition-all cursor-pointer ${
                 activeTab === "settings"
@@ -1033,6 +1320,7 @@ export default function AdminDashboard({ adminUser, onLogout }: AdminDashboardPr
                   { key: "rates", label: "Exchange Rates", icon: DollarSign },
                   { key: "limits", label: "Withdrawal Limits", icon: Settings },
                   { key: "depositSettings", label: "Deposit Settings (QR)", icon: QrCode },
+                  { key: "referralSettings", label: "Referral & Deposit Rewards", icon: Gift },
                   { key: "settings", label: "Admin Security Settings", icon: Lock },
                 ].map((item) => {
                   const IconComp = item.icon;
@@ -1603,6 +1891,890 @@ export default function AdminDashboard({ adminUser, onLogout }: AdminDashboardPr
                       ? "Sending Verification Code..."
                       : "Send Verification Code to Email"}
                 </button>
+              </form>
+            </div>
+          )}
+
+          {/* REFERRAL & DEPOSIT COMMISSION SETTINGS TAB */}
+          {activeTab === "referralSettings" && (
+            <div className="space-y-6 animate-in fade-in duration-300">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-white flex items-center space-x-2">
+                    <Gift className="w-5 h-5 text-emerald-400" />
+                    <span>Referral & Deposit Commission Settings</span>
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Configure multi-level referral commissions in ₹ INR, custom deposit amount tiers (e.g. 1500 USDT deposit gets ₹200), and first-deposit rewards.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const fetchSettings = async () => {
+                      setFetchingReferralSettings(true);
+                      try {
+                        const res = await fetch("/api/admin/referral-settings", { cache: "no-store" });
+                        const data = await res.json();
+                        if (data.success && data.settings) {
+                          if (typeof data.settings.isDepositCommissionEnabled === "boolean") {
+                            setRefIsDepositEnabled(data.settings.isDepositCommissionEnabled);
+                          }
+                          if (data.settings.depositRewardMode) {
+                            setRefDepositRewardMode(data.settings.depositRewardMode);
+                          }
+                          if (Array.isArray(data.settings.depositSlabs)) {
+                            setRefDepositSlabs(data.settings.depositSlabs);
+                          }
+                          if (Array.isArray(data.settings.depositLevels)) {
+                            setRefDepositLevels(data.settings.depositLevels);
+                          } else if (Array.isArray(data.settings.levels)) {
+                            setRefDepositLevels(data.settings.levels);
+                          }
+
+                          if (typeof data.settings.isSellCommissionEnabled === "boolean") {
+                            setRefIsSellEnabled(data.settings.isSellCommissionEnabled);
+                          }
+                          if (data.settings.sellRewardMode) {
+                            setRefSellRewardMode(data.settings.sellRewardMode);
+                          }
+                          if (Array.isArray(data.settings.sellSlabs)) {
+                            setRefSellSlabs(data.settings.sellSlabs);
+                          }
+                          if (Array.isArray(data.settings.sellLevels)) {
+                            setRefSellLevels(data.settings.sellLevels);
+                          } else if (Array.isArray(data.settings.levels)) {
+                            setRefSellLevels(data.settings.levels);
+                          }
+                        }
+                      } finally {
+                        setFetchingReferralSettings(false);
+                      }
+                    };
+                    fetchSettings();
+                  }}
+                  disabled={fetchingReferralSettings}
+                  className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-300 hover:text-white hover:bg-slate-800 transition-all flex items-center space-x-1.5 self-start sm:self-auto cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${fetchingReferralSettings ? "animate-spin" : ""}`} />
+                  <span>Reload Settings</span>
+                </button>
+              </div>
+
+              {referralSettingsAlert && (
+                <div
+                  className={`p-3.5 rounded-xl text-xs font-semibold text-center border animate-in fade-in duration-200 ${
+                    referralSettingsAlert.type === "success"
+                      ? "bg-emerald-950 border-emerald-800 text-emerald-300"
+                      : "bg-rose-950 border-rose-800 text-rose-300"
+                  }`}
+                >
+                  {referralSettingsAlert.msg}
+                </div>
+              )}
+
+              {/* SUB-TABS: DEPOSIT COMMISSIONS VS SELL COMMISSIONS */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900 border border-slate-800 rounded-2xl p-2.5">
+                <div className="flex items-center space-x-2 w-full sm:w-auto">
+                  <button
+                    type="button"
+                    onClick={() => setRefSubTab("deposits")}
+                    className={`flex-1 sm:flex-initial flex items-center justify-center space-x-2 px-5 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${
+                      refSubTab === "deposits"
+                        ? "bg-gradient-to-r from-[#31A9F6] to-[#2099F3] text-white shadow-md shadow-[#31A9F6]/25"
+                        : "text-slate-400 hover:text-white hover:bg-slate-800/80"
+                    }`}
+                  >
+                    <ArrowDownCircle className="w-4 h-4" />
+                    <span>Deposit Commissions</span>
+                    <span
+                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-bold ${
+                        refIsDepositEnabled
+                          ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                          : "bg-slate-800 text-slate-400"
+                      }`}
+                    >
+                      {refIsDepositEnabled ? "ENABLED" : "DISABLED"}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setRefSubTab("sells")}
+                    className={`flex-1 sm:flex-initial flex items-center justify-center space-x-2 px-5 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${
+                      refSubTab === "sells"
+                        ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-600/25"
+                        : "text-slate-400 hover:text-white hover:bg-slate-800/80"
+                    }`}
+                  >
+                    <TrendingUp className="w-4 h-4" />
+                    <span>Sell Commissions</span>
+                    <span
+                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-bold ${
+                        refIsSellEnabled
+                          ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                          : "bg-slate-800 text-slate-400"
+                      }`}
+                    >
+                      {refIsSellEnabled ? "ENABLED" : "DISABLED"}
+                    </span>
+                  </button>
+                </div>
+
+                <div className="text-[11px] text-slate-400 font-medium px-2 hidden sm:block">
+                  {refSubTab === "deposits" ? "Configuring Deposit Rewards & Slabs" : "Configuring Sell Order Rewards & Slabs"}
+                </div>
+              </div>
+
+              <form onSubmit={handleSaveReferralSettings} className="space-y-6">
+                {/* ======================================================== */}
+                {/* 1. DEPOSIT COMMISSIONS CONFIGURATION                     */}
+                {/* ======================================================== */}
+                {refSubTab === "deposits" && (
+                  <div className="space-y-6 animate-in fade-in duration-200">
+                    {/* Deposit Switch & Mode */}
+                    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-md">
+                      <div className="flex items-center space-x-2 border-b border-slate-800/80 pb-3">
+                        <ArrowDownCircle className="w-4 h-4 text-[#31A9F6]" />
+                        <h3 className="text-xs font-bold text-white uppercase tracking-wider">
+                          Deposit Commission Master Switch &amp; Strategy
+                        </h3>
+                      </div>
+
+                      <div className="bg-slate-950 border border-slate-800/90 rounded-xl p-4 flex items-center justify-between">
+                        <div className="space-y-0.5">
+                          <span className="text-xs font-bold text-white block">Deposit Referral Commission</span>
+                          <p className="text-[11px] text-slate-400">
+                            Distribute referral commissions to sponsors whenever user deposits are approved
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setRefIsDepositEnabled(!refIsDepositEnabled)}
+                          className={`px-3.5 py-1.5 rounded-lg font-bold text-xs cursor-pointer transition-all ${
+                            refIsDepositEnabled
+                              ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                              : "bg-slate-800 text-slate-400 border border-slate-700"
+                          }`}
+                        >
+                          {refIsDepositEnabled ? "ENABLED" : "DISABLED"}
+                        </button>
+                      </div>
+
+                      <div className="space-y-2 pt-2">
+                        <label className="text-xs font-semibold text-slate-300 block">
+                          Deposit Reward Processing Strategy:
+                        </label>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div
+                            onClick={() => setRefDepositRewardMode("slabs_preferred")}
+                            className={`p-3 rounded-xl border cursor-pointer transition-all ${
+                              refDepositRewardMode === "slabs_preferred"
+                                ? "bg-[#31A9F6]/10 border-[#31A9F6] text-white"
+                                : "bg-slate-950 border-slate-800/90 text-slate-400 hover:border-slate-700"
+                            }`}
+                          >
+                            <div className="font-bold text-xs mb-1 flex items-center justify-between">
+                              <span>Slabs Preferred</span>
+                              <span className="text-[10px] px-1.5 py-0.5 bg-[#31A9F6]/20 text-[#31A9F6] rounded">Recommended</span>
+                            </div>
+                            <p className="text-[10.5px] leading-relaxed">
+                              If deposit reaches a configured slab, reward the slab INR amounts. Otherwise, apply standard level rates.
+                            </p>
+                          </div>
+
+                          <div
+                            onClick={() => setRefDepositRewardMode("slabs_only")}
+                            className={`p-3 rounded-xl border cursor-pointer transition-all ${
+                              refDepositRewardMode === "slabs_only"
+                                ? "bg-[#31A9F6]/10 border-[#31A9F6] text-white"
+                                : "bg-slate-950 border-slate-800/90 text-slate-400 hover:border-slate-700"
+                            }`}
+                          >
+                            <div className="font-bold text-xs mb-1">Slabs Only</div>
+                            <p className="text-[10.5px] leading-relaxed">
+                              Commissions are given ONLY if deposit reaches a defined slab (e.g. 1500 USDT). Otherwise ₹0.
+                            </p>
+                          </div>
+
+                          <div
+                            onClick={() => setRefDepositRewardMode("levels_only")}
+                            className={`p-3 rounded-xl border cursor-pointer transition-all ${
+                              refDepositRewardMode === "levels_only"
+                                ? "bg-[#31A9F6]/10 border-[#31A9F6] text-white"
+                                : "bg-slate-950 border-slate-800/90 text-slate-400 hover:border-slate-700"
+                            }`}
+                          >
+                            <div className="font-bold text-xs mb-1">Level Rates Only</div>
+                            <p className="text-[10.5px] leading-relaxed">
+                              Always use standard level % or fixed ₹ rates, ignoring all deposit amount slabs.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Deposit Slabs Section */}
+                    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-md">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+                        <div className="flex items-center space-x-2">
+                          <Sparkles className="w-4 h-4 text-[#31A9F6]" />
+                          <h3 className="text-xs font-bold text-white uppercase tracking-wider">
+                            Deposit Amount Slabs &amp; Custom INR Rewards
+                          </h3>
+                          <span className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full font-mono">
+                            {refDepositSlabs.length} {refDepositSlabs.length === 1 ? "Slab" : "Slabs"}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleAddSlab("deposits")}
+                          className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#3CB3FA] to-[#2099F3] text-white font-bold text-xs hover:opacity-95 transition-all flex items-center space-x-1.5 self-start cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add Deposit Slab</span>
+                        </button>
+                      </div>
+
+                      <div className="p-3.5 bg-slate-950/60 border border-slate-800/80 rounded-xl text-xs text-slate-300 space-y-1">
+                        <p className="font-semibold text-[#31A9F6] flex items-center space-x-1.5">
+                          <span>💡 How Deposit Slabs Work:</span>
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          Set a minimum deposit amount (e.g. <strong>1500 USDT</strong>) and specify the exact INR reward for each level (e.g. <strong>Level 1: ₹200</strong>, <strong>Level 2: ₹100</strong>, <strong>Level 3: ₹50</strong>). You can choose whether it applies on <strong>Every Deposit</strong> or only on the user&apos;s <strong>First Deposit</strong>.
+                        </p>
+                      </div>
+
+                      {refDepositSlabs.length === 0 ? (
+                        <div className="p-8 text-center bg-slate-950 rounded-xl border border-dashed border-slate-800">
+                          <p className="text-xs text-slate-500 font-medium">
+                            No deposit slabs configured. Click &quot;Add Deposit Slab&quot; above to create one.
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-4">
+                          {refDepositSlabs.map((slab, sIdx) => (
+                            <div
+                              key={sIdx}
+                              className="bg-slate-950 border border-slate-800/90 rounded-2xl p-4 sm:p-5 space-y-4 relative"
+                            >
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/60 pb-3">
+                                <div className="flex items-center space-x-2">
+                                  <span className="w-6 h-6 rounded-lg bg-[#31A9F6]/20 text-[#31A9F6] font-bold font-mono text-xs flex items-center justify-center">
+                                    #{sIdx + 1}
+                                  </span>
+                                  <input
+                                    type="text"
+                                    value={slab.title || ""}
+                                    placeholder="e.g. 1500 USDT Deposit Reward"
+                                    onChange={(e) => handleSlabChange("deposits", sIdx, "title", e.target.value)}
+                                    className="bg-transparent text-xs font-bold text-white border-b border-dashed border-slate-700 pb-0.5 focus:border-[#31A9F6] outline-none"
+                                  />
+                                </div>
+                                <div className="flex items-center space-x-2">
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-300 border border-purple-500/20">
+                                    {slab.appliesTo === "first_only" || slab.appliesTo === "first_deposit"
+                                      ? "First Deposit Only"
+                                      : "Every Deposit"}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveSlab("deposits", sIdx)}
+                                    className="p-1.5 text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 rounded-lg transition-colors cursor-pointer"
+                                    title="Delete this slab"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div className="space-y-1">
+                                  <label className="text-[11px] font-semibold text-slate-400">
+                                    Minimum Deposit Amount
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    step="any"
+                                    required
+                                    value={slab.minAmount}
+                                    onChange={(e) =>
+                                      handleSlabChange("deposits", sIdx, "minAmount", parseFloat(e.target.value) || 0)
+                                    }
+                                    className="w-full h-10 bg-slate-900 border border-slate-800 rounded-xl px-3 text-xs text-white font-mono font-bold outline-none focus:border-[#31A9F6]"
+                                  />
+                                </div>
+
+                                <div className="space-y-1">
+                                  <label className="text-[11px] font-semibold text-slate-400">
+                                    Asset Type
+                                  </label>
+                                  <select
+                                    value={slab.asset || "USDT"}
+                                    onChange={(e) => handleSlabChange("deposits", sIdx, "asset", e.target.value)}
+                                    className="w-full h-10 bg-slate-900 border border-slate-800 rounded-xl px-3 text-xs text-white font-semibold outline-none focus:border-[#31A9F6] cursor-pointer"
+                                  >
+                                    <option value="USDT">USDT (TRC20 &amp; BEP20)</option>
+                                    <option value="INR">INR (₹)</option>
+                                    <option value="ANY">ANY Currency</option>
+                                  </select>
+                                </div>
+
+                                <div className="space-y-1">
+                                  <label className="text-[11px] font-semibold text-slate-400">
+                                    Trigger Condition
+                                  </label>
+                                  <select
+                                    value={
+                                      slab.appliesTo === "first_only" || slab.appliesTo === "first_deposit"
+                                        ? "first_only"
+                                        : "all"
+                                    }
+                                    onChange={(e) => handleSlabChange("deposits", sIdx, "appliesTo", e.target.value)}
+                                    className="w-full h-10 bg-slate-900 border border-slate-800 rounded-xl px-3 text-xs text-white font-semibold outline-none focus:border-[#31A9F6] cursor-pointer"
+                                  >
+                                    <option value="all">Every Qualifying Deposit</option>
+                                    <option value="first_only">First Deposit Only (1st time)</option>
+                                  </select>
+                                </div>
+                              </div>
+
+                              <div className="space-y-2 pt-2 border-t border-slate-800/60">
+                                <div className="flex items-center justify-between">
+                                  <label className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">
+                                    Commission Rewards per Sponsor Level (in ₹ INR):
+                                  </label>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleAddSlabRewardLevel("deposits", sIdx)}
+                                    className="text-[10.5px] font-semibold text-[#31A9F6] hover:underline flex items-center space-x-1 cursor-pointer"
+                                  >
+                                    <Plus className="w-3 h-3" />
+                                    <span>Add Level Reward</span>
+                                  </button>
+                                </div>
+
+                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                                  {(slab.levelRewards || []).map((reward) => (
+                                    <div
+                                      key={reward.level}
+                                      className="bg-slate-900 border border-slate-800 rounded-xl p-2.5 space-y-1 relative group"
+                                    >
+                                      <div className="flex items-center justify-between">
+                                        <span className="text-[10px] font-bold text-[#31A9F6] uppercase">
+                                          Level {reward.level}
+                                        </span>
+                                        {(slab.levelRewards || []).length > 1 && (
+                                          <button
+                                            type="button"
+                                            onClick={() => handleRemoveSlabRewardLevel("deposits", sIdx, reward.level)}
+                                            className="text-slate-500 hover:text-rose-400 text-[10px]"
+                                            title="Remove this level from slab"
+                                          >
+                                            &times;
+                                          </button>
+                                        )}
+                                      </div>
+                                      <div className="relative flex items-center">
+                                        <span className="absolute left-2.5 text-xs font-bold text-emerald-400">₹</span>
+                                        <input
+                                          type="number"
+                                          min="0"
+                                          step="any"
+                                          value={reward.amountInINR}
+                                          onChange={(e) =>
+                                            handleSlabRewardChange("deposits", sIdx, reward.level, parseFloat(e.target.value) || 0)
+                                          }
+                                          className="w-full h-8 bg-slate-950 border border-slate-800 rounded-lg pl-6 pr-2 text-xs text-white font-mono font-bold outline-none focus:border-emerald-500"
+                                        />
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Deposit Standard Level Commissions */}
+                    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-md">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+                        <div className="flex items-center space-x-2">
+                          <Award className="w-4 h-4 text-[#31A9F6]" />
+                          <h3 className="text-xs font-bold text-white uppercase tracking-wider">
+                            Standard Deposit Level Commissions (Base Rates)
+                          </h3>
+                          <span className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full font-mono">
+                            {refDepositLevels.length} {refDepositLevels.length === 1 ? "Level" : "Levels"}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleAddRefLevel("deposits")}
+                          className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition-all flex items-center space-x-1.5 self-start cursor-pointer border border-slate-700"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add Level</span>
+                        </button>
+                      </div>
+
+                      <p className="text-[11px] text-slate-400">
+                        Baseline rates applied when deposits do not meet any configured deposit slab. Each level can be set to either a <strong>Fixed INR Amount (₹)</strong> or a <strong>Percentage (%)</strong> of the deposit amount.
+                      </p>
+
+                      <div className="space-y-3">
+                        {refDepositLevels.map((lvl, lIdx) => (
+                          <div
+                            key={lIdx}
+                            className="bg-slate-950 border border-slate-800/90 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                          >
+                            <div className="flex items-center space-x-3">
+                              <span className="w-8 h-8 rounded-xl bg-[#31A9F6]/20 text-[#31A9F6] font-extrabold text-xs flex items-center justify-center font-mono">
+                                L{lvl.level}
+                              </span>
+                              <div>
+                                <span className="text-xs font-bold text-white block">
+                                  Level {lvl.level} Sponsor
+                                </span>
+                                <span className="text-[10px] text-slate-400">
+                                  {lvl.level === 1 ? "Direct Referrer (Introducer)" : `${lvl.level}th generation upline sponsor`}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center space-x-3">
+                              <div className="w-36">
+                                <select
+                                  value={lvl.type || "percentage"}
+                                  onChange={(e) => handleRefLevelChange("deposits", lIdx, "type", e.target.value)}
+                                  className="w-full h-9 bg-slate-900 border border-slate-800 rounded-lg px-2.5 text-xs text-white font-semibold outline-none focus:border-[#31A9F6] cursor-pointer"
+                                >
+                                  <option value="percentage">Percentage (%)</option>
+                                  <option value="fixed">Fixed INR (₹)</option>
+                                </select>
+                              </div>
+
+                              <div className="relative flex items-center w-32">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  value={lvl.amount}
+                                  onChange={(e) =>
+                                    handleRefLevelChange("deposits", lIdx, "amount", parseFloat(e.target.value) || 0)
+                                  }
+                                  className="w-full h-9 bg-slate-900 border border-slate-800 rounded-lg pl-3 pr-8 text-xs text-white font-mono font-bold outline-none focus:border-[#31A9F6]"
+                                />
+                                <span className="absolute right-2.5 text-xs font-bold text-slate-400">
+                                  {lvl.type === "fixed" ? "₹" : "%"}
+                                </span>
+                              </div>
+
+                              {refDepositLevels.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveRefLevel("deposits", lIdx)}
+                                  className="p-2 text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 rounded-lg transition-colors cursor-pointer"
+                                  title="Delete this level"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ======================================================== */}
+                {/* 2. SELL COMMISSIONS CONFIGURATION                        */}
+                {/* ======================================================== */}
+                {refSubTab === "sells" && (
+                  <div className="space-y-6 animate-in fade-in duration-200">
+                    {/* Sell Switch & Mode */}
+                    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-md">
+                      <div className="flex items-center space-x-2 border-b border-slate-800/80 pb-3">
+                        <TrendingUp className="w-4 h-4 text-emerald-400" />
+                        <h3 className="text-xs font-bold text-white uppercase tracking-wider">
+                          Sell Commission Master Switch &amp; Strategy
+                        </h3>
+                      </div>
+
+                      <div className="bg-slate-950 border border-slate-800/90 rounded-xl p-4 flex items-center justify-between">
+                        <div className="space-y-0.5">
+                          <span className="text-xs font-bold text-white block">Sell Referral Commission</span>
+                          <p className="text-[11px] text-slate-400">
+                            Distribute referral commissions to sponsors whenever users sell USDT for INR
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setRefIsSellEnabled(!refIsSellEnabled)}
+                          className={`px-3.5 py-1.5 rounded-lg font-bold text-xs cursor-pointer transition-all ${
+                            refIsSellEnabled
+                              ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                              : "bg-slate-800 text-slate-400 border border-slate-700"
+                          }`}
+                        >
+                          {refIsSellEnabled ? "ENABLED" : "DISABLED"}
+                        </button>
+                      </div>
+
+                      <div className="space-y-2 pt-2">
+                        <label className="text-xs font-semibold text-slate-300 block">
+                          Sell Reward Processing Strategy:
+                        </label>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div
+                            onClick={() => setRefSellRewardMode("slabs_preferred")}
+                            className={`p-3 rounded-xl border cursor-pointer transition-all ${
+                              refSellRewardMode === "slabs_preferred"
+                                ? "bg-emerald-500/10 border-emerald-500 text-white"
+                                : "bg-slate-950 border-slate-800/90 text-slate-400 hover:border-slate-700"
+                            }`}
+                          >
+                            <div className="font-bold text-xs mb-1 flex items-center justify-between">
+                              <span>Slabs Preferred</span>
+                              <span className="text-[10px] px-1.5 py-0.5 bg-emerald-500/20 text-emerald-300 rounded">Recommended</span>
+                            </div>
+                            <p className="text-[10.5px] leading-relaxed">
+                              If the user&apos;s sell amount meets a configured slab, reward the slab INR amounts. Otherwise, apply baseline sell level rates.
+                            </p>
+                          </div>
+
+                          <div
+                            onClick={() => setRefSellRewardMode("slabs_only")}
+                            className={`p-3 rounded-xl border cursor-pointer transition-all ${
+                              refSellRewardMode === "slabs_only"
+                                ? "bg-emerald-500/10 border-emerald-500 text-white"
+                                : "bg-slate-950 border-slate-800/90 text-slate-400 hover:border-slate-700"
+                            }`}
+                          >
+                            <div className="font-bold text-xs mb-1">Slabs Only</div>
+                            <p className="text-[10.5px] leading-relaxed">
+                              Commissions are given ONLY if the sell order meets or exceeds a defined slab (e.g. 1500 USDT). Otherwise ₹0.
+                            </p>
+                          </div>
+
+                          <div
+                            onClick={() => setRefSellRewardMode("levels_only")}
+                            className={`p-3 rounded-xl border cursor-pointer transition-all ${
+                              refSellRewardMode === "levels_only"
+                                ? "bg-emerald-500/10 border-emerald-500 text-white"
+                                : "bg-slate-950 border-slate-800/90 text-slate-400 hover:border-slate-700"
+                            }`}
+                          >
+                            <div className="font-bold text-xs mb-1">Level Rates Only</div>
+                            <p className="text-[10.5px] leading-relaxed">
+                              Always use standard sell level % or fixed ₹ rates, ignoring all sell amount slabs.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Sell Slabs Section */}
+                    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-md">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+                        <div className="flex items-center space-x-2">
+                          <Sparkles className="w-4 h-4 text-emerald-400" />
+                          <h3 className="text-xs font-bold text-white uppercase tracking-wider">
+                            Sell Amount Slabs &amp; Custom INR Rewards
+                          </h3>
+                          <span className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full font-mono">
+                            {refSellSlabs.length} {refSellSlabs.length === 1 ? "Slab" : "Slabs"}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleAddSlab("sells")}
+                          className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-xs hover:opacity-95 transition-all flex items-center space-x-1.5 self-start cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add Sell Slab</span>
+                        </button>
+                      </div>
+
+                      <div className="p-3.5 bg-slate-950/60 border border-slate-800/80 rounded-xl text-xs text-slate-300 space-y-1">
+                        <p className="font-semibold text-emerald-400 flex items-center space-x-1.5">
+                          <span>💡 How Sell Slabs Work:</span>
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          Set a minimum sell order amount (e.g. <strong>1500 USDT</strong>) and specify the exact INR reward for each level (e.g. <strong>Level 1: ₹200</strong>, <strong>Level 2: ₹100</strong>, <strong>Level 3: ₹50</strong>). You can choose whether it applies on <strong>Every Sell</strong> or only on the user&apos;s <strong>First Sell Order</strong>.
+                        </p>
+                      </div>
+
+                      {refSellSlabs.length === 0 ? (
+                        <div className="p-8 text-center bg-slate-950 rounded-xl border border-dashed border-slate-800">
+                          <p className="text-xs text-slate-500 font-medium">
+                            No sell slabs configured. Click &quot;Add Sell Slab&quot; above to create one.
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-4">
+                          {refSellSlabs.map((slab, sIdx) => (
+                            <div
+                              key={sIdx}
+                              className="bg-slate-950 border border-slate-800/90 rounded-2xl p-4 sm:p-5 space-y-4 relative"
+                            >
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/60 pb-3">
+                                <div className="flex items-center space-x-2">
+                                  <span className="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 font-bold font-mono text-xs flex items-center justify-center">
+                                    #{sIdx + 1}
+                                  </span>
+                                  <input
+                                    type="text"
+                                    value={slab.title || ""}
+                                    placeholder="e.g. 1500 USDT Sell Reward"
+                                    onChange={(e) => handleSlabChange("sells", sIdx, "title", e.target.value)}
+                                    className="bg-transparent text-xs font-bold text-white border-b border-dashed border-slate-700 pb-0.5 focus:border-emerald-500 outline-none"
+                                  />
+                                </div>
+                                <div className="flex items-center space-x-2">
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                                    {slab.appliesTo === "first_only" || slab.appliesTo === "first_deposit"
+                                      ? "First Sell Only"
+                                      : "Every Sell"}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveSlab("sells", sIdx)}
+                                    className="p-1.5 text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 rounded-lg transition-colors cursor-pointer"
+                                    title="Delete this slab"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div className="space-y-1">
+                                  <label className="text-[11px] font-semibold text-slate-400">
+                                    Minimum Sell Amount
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    step="any"
+                                    required
+                                    value={slab.minAmount}
+                                    onChange={(e) =>
+                                      handleSlabChange("sells", sIdx, "minAmount", parseFloat(e.target.value) || 0)
+                                    }
+                                    className="w-full h-10 bg-slate-900 border border-slate-800 rounded-xl px-3 text-xs text-white font-mono font-bold outline-none focus:border-emerald-500"
+                                  />
+                                </div>
+
+                                <div className="space-y-1">
+                                  <label className="text-[11px] font-semibold text-slate-400">
+                                    Asset Type
+                                  </label>
+                                  <select
+                                    value={slab.asset || "USDT"}
+                                    onChange={(e) => handleSlabChange("sells", sIdx, "asset", e.target.value)}
+                                    className="w-full h-10 bg-slate-900 border border-slate-800 rounded-xl px-3 text-xs text-white font-semibold outline-none focus:border-emerald-500 cursor-pointer"
+                                  >
+                                    <option value="USDT">USDT (TRC20 &amp; BEP20)</option>
+                                    <option value="INR">INR (₹)</option>
+                                    <option value="ANY">ANY Currency</option>
+                                  </select>
+                                </div>
+
+                                <div className="space-y-1">
+                                  <label className="text-[11px] font-semibold text-slate-400">
+                                    Trigger Condition
+                                  </label>
+                                  <select
+                                    value={
+                                      slab.appliesTo === "first_only" || slab.appliesTo === "first_deposit"
+                                        ? "first_only"
+                                        : "all"
+                                    }
+                                    onChange={(e) => handleSlabChange("sells", sIdx, "appliesTo", e.target.value)}
+                                    className="w-full h-10 bg-slate-900 border border-slate-800 rounded-xl px-3 text-xs text-white font-semibold outline-none focus:border-emerald-500 cursor-pointer"
+                                  >
+                                    <option value="all">Every Qualifying Sell Order</option>
+                                    <option value="first_only">First Sell Order Only (1st time)</option>
+                                  </select>
+                                </div>
+                              </div>
+
+                              <div className="space-y-2 pt-2 border-t border-slate-800/60">
+                                <div className="flex items-center justify-between">
+                                  <label className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">
+                                    Commission Rewards per Sponsor Level (in ₹ INR):
+                                  </label>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleAddSlabRewardLevel("sells", sIdx)}
+                                    className="text-[10.5px] font-semibold text-emerald-400 hover:underline flex items-center space-x-1 cursor-pointer"
+                                  >
+                                    <Plus className="w-3 h-3" />
+                                    <span>Add Level Reward</span>
+                                  </button>
+                                </div>
+
+                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                                  {(slab.levelRewards || []).map((reward) => (
+                                    <div
+                                      key={reward.level}
+                                      className="bg-slate-900 border border-slate-800 rounded-xl p-2.5 space-y-1 relative group"
+                                    >
+                                      <div className="flex items-center justify-between">
+                                        <span className="text-[10px] font-bold text-emerald-400 uppercase">
+                                          Level {reward.level}
+                                        </span>
+                                        {(slab.levelRewards || []).length > 1 && (
+                                          <button
+                                            type="button"
+                                            onClick={() => handleRemoveSlabRewardLevel("sells", sIdx, reward.level)}
+                                            className="text-slate-500 hover:text-rose-400 text-[10px]"
+                                            title="Remove this level from slab"
+                                          >
+                                            &times;
+                                          </button>
+                                        )}
+                                      </div>
+                                      <div className="relative flex items-center">
+                                        <span className="absolute left-2.5 text-xs font-bold text-emerald-400">₹</span>
+                                        <input
+                                          type="number"
+                                          min="0"
+                                          step="any"
+                                          value={reward.amountInINR}
+                                          onChange={(e) =>
+                                            handleSlabRewardChange("sells", sIdx, reward.level, parseFloat(e.target.value) || 0)
+                                          }
+                                          className="w-full h-8 bg-slate-950 border border-slate-800 rounded-lg pl-6 pr-2 text-xs text-white font-mono font-bold outline-none focus:border-emerald-500"
+                                        />
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Sell Standard Level Commissions */}
+                    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-md">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+                        <div className="flex items-center space-x-2">
+                          <Award className="w-4 h-4 text-emerald-400" />
+                          <h3 className="text-xs font-bold text-white uppercase tracking-wider">
+                            Standard Sell Level Commissions (Base Rates)
+                          </h3>
+                          <span className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full font-mono">
+                            {refSellLevels.length} {refSellLevels.length === 1 ? "Level" : "Levels"}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleAddRefLevel("sells")}
+                          className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition-all flex items-center space-x-1.5 self-start cursor-pointer border border-slate-700"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add Level</span>
+                        </button>
+                      </div>
+
+                      <p className="text-[11px] text-slate-400">
+                        Baseline rates applied when users sell USDT for INR. Set each level to either a <strong>Fixed INR Amount (₹)</strong> or a <strong>Percentage (%)</strong> of the sold INR value.
+                      </p>
+
+                      <div className="space-y-3">
+                        {refSellLevels.map((lvl, lIdx) => (
+                          <div
+                            key={lIdx}
+                            className="bg-slate-950 border border-slate-800/90 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                          >
+                            <div className="flex items-center space-x-3">
+                              <span className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 font-extrabold text-xs flex items-center justify-center font-mono">
+                                L{lvl.level}
+                              </span>
+                              <div>
+                                <span className="text-xs font-bold text-white block">
+                                  Level {lvl.level} Sponsor
+                                </span>
+                                <span className="text-[10px] text-slate-400">
+                                  {lvl.level === 1 ? "Direct Referrer (Introducer)" : `${lvl.level}th generation upline sponsor`}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center space-x-3">
+                              <div className="w-36">
+                                <select
+                                  value={lvl.type || "percentage"}
+                                  onChange={(e) => handleRefLevelChange("sells", lIdx, "type", e.target.value)}
+                                  className="w-full h-9 bg-slate-900 border border-slate-800 rounded-lg px-2.5 text-xs text-white font-semibold outline-none focus:border-emerald-500 cursor-pointer"
+                                >
+                                  <option value="percentage">Percentage (%)</option>
+                                  <option value="fixed">Fixed INR (₹)</option>
+                                </select>
+                              </div>
+
+                              <div className="relative flex items-center w-32">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  value={lvl.amount}
+                                  onChange={(e) =>
+                                    handleRefLevelChange("sells", lIdx, "amount", parseFloat(e.target.value) || 0)
+                                  }
+                                  className="w-full h-9 bg-slate-900 border border-slate-800 rounded-lg pl-3 pr-8 text-xs text-white font-mono font-bold outline-none focus:border-emerald-500"
+                                />
+                                <span className="absolute right-2.5 text-xs font-bold text-slate-400">
+                                  {lvl.type === "fixed" ? "₹" : "%"}
+                                </span>
+                              </div>
+
+                              {refSellLevels.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveRefLevel("sells", lIdx)}
+                                  className="p-2 text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 rounded-lg transition-colors cursor-pointer"
+                                  title="Delete this level"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* GLOBAL SAVE BUTTON */}
+                <div className="pt-2">
+                  <button
+                    type="submit"
+                    disabled={savingReferralSettings}
+                    className="w-full h-12 rounded-xl bg-gradient-to-r from-[#3CB3FA] via-[#31A9F6] to-[#2099F3] text-white font-bold text-sm shadow-md hover:opacity-95 transition-all cursor-pointer flex items-center justify-center space-x-2"
+                  >
+                    {savingReferralSettings ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        <span>Saving Settings to MongoDB...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Check className="w-4 h-4 stroke-[3]" />
+                        <span>Save All Referral &amp; Commission Settings</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </form>
             </div>
           )}
