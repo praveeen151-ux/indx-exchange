@@ -3,23 +3,45 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 
 export default function WelcomePage() {
+  const router = useRouter();
   const [showSplash, setShowSplash] = useState(true);
 
   useEffect(() => {
+    // If the user already has an active session, redirect straight to dashboard
+    const storedUserId = typeof window !== "undefined" ? localStorage.getItem("userId") : null;
+    const cookieMatch =
+      typeof document !== "undefined"
+        ? document.cookie.split("; ").find((row) => row.startsWith("userId="))
+        : null;
+    const cookieUserId = cookieMatch ? decodeURIComponent(cookieMatch.split("=")[1] || "").trim() : null;
+
+    if (storedUserId || cookieUserId) {
+      router.replace("/dashboard");
+      return;
+    }
+
     // Automatically transition from splash screen after 2.2 seconds
     const timer = setTimeout(() => {
       setShowSplash(false);
     }, 2200);
 
     return () => clearTimeout(timer);
-  }, []);
+  }, [router]);
 
   if (showSplash) {
     return (
       <div
-        onClick={() => setShowSplash(false)}
+        onClick={() => {
+          const storedUserId = typeof window !== "undefined" ? localStorage.getItem("userId") : null;
+          if (storedUserId) {
+            router.replace("/dashboard");
+          } else {
+            setShowSplash(false);
+          }
+        }}
         className="relative flex flex-col justify-between items-center w-full h-full min-h-screen bg-gradient-to-b from-[#2CA5F7] via-[#1D88E9] to-[#1272D3] cursor-pointer select-none overflow-hidden animate-in fade-in duration-300"
       >
         {/* Top Spacer */}

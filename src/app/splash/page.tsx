@@ -8,9 +8,17 @@ export default function SplashScreenPage() {
   const router = useRouter();
 
   useEffect(() => {
-    // Auto-navigate to login or welcome page after 2.5 seconds
+    const storedUserId = typeof window !== "undefined" ? localStorage.getItem("userId") : null;
+    const cookieMatch =
+      typeof document !== "undefined"
+        ? document.cookie.split("; ").find((row) => row.startsWith("userId="))
+        : null;
+    const cookieUserId = cookieMatch ? decodeURIComponent(cookieMatch.split("=")[1] || "").trim() : null;
+    const targetRoute = (storedUserId || cookieUserId) ? "/dashboard" : "/login";
+
+    // Auto-navigate to dashboard or login page after 2.5 seconds
     const timer = setTimeout(() => {
-      router.push("/login");
+      router.replace(targetRoute);
     }, 2500);
 
     return () => clearTimeout(timer);
@@ -18,7 +26,10 @@ export default function SplashScreenPage() {
 
   return (
     <div
-      onClick={() => router.push("/login")}
+      onClick={() => {
+        const storedUserId = typeof window !== "undefined" ? localStorage.getItem("userId") : null;
+        router.replace(storedUserId ? "/dashboard" : "/login");
+      }}
       className="relative flex flex-col justify-between items-center w-full h-full min-h-screen bg-gradient-to-b from-[#2CA5F7] via-[#1D88E9] to-[#1272D3] cursor-pointer select-none overflow-hidden"
     >
       {/* Top Spacer */}

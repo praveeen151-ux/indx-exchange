@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
 
     const userObj = user.toObject();
 
-    return NextResponse.json(
+    const response = NextResponse.json(
       {
         success: true,
         user: {
@@ -71,6 +71,16 @@ export async function POST(req: NextRequest) {
       },
       { status: 200 }
     );
+
+    // Persist session cookie on the server response (30 days)
+    response.cookies.set("userId", userObj.userId, {
+      path: "/",
+      maxAge: 30 * 24 * 60 * 60,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+    });
+
+    return response;
   } catch (error: any) {
     console.error("Login Error:", error);
     return NextResponse.json(

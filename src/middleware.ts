@@ -23,6 +23,22 @@ export async function middleware(req: NextRequest) {
   }
 
   const userIdCookie = req.cookies.get("userId")?.value;
+  // During static page generation (build time), do not redirect static collection requests
+  const isBuildPhase = req.headers.get("x-next-build") === "true";
+
+  // Auto-redirect authenticated user opening home or splash directly to dashboard
+  if (
+    (pathname === "/" || pathname === "/splash") &&
+    userIdCookie &&
+    userIdCookie.trim() !== "" &&
+    !isBuildPhase
+  ) {
+    const isBrowserNavigation = req.headers.get("accept")?.includes("text/html");
+    if (isBrowserNavigation) {
+      const dashboardUrl = new URL("/dashboard", req.url);
+      return NextResponse.redirect(dashboardUrl);
+    }
+  }
 
   const isProtectedUserRoute = [
     "/dashboard",
@@ -45,9 +61,6 @@ export async function middleware(req: NextRequest) {
     "/add-bank",
     "/add-bank-account",
   ].some((path) => req.nextUrl.pathname.startsWith(path));
-
-  // During static page generation (build time), do not redirect static collection requests
-  const isBuildPhase = req.headers.get("x-next-build") === "true";
 
   if (isProtectedUserRoute && (!userIdCookie || userIdCookie.trim() === "") && !isBuildPhase) {
     // Only redirect runtime browser requests, not internal build passes

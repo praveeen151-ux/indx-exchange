@@ -72,7 +72,8 @@ function SignupForm() {
       // Save user ID in session & cookie for middleware
       if (data.userId) {
         localStorage.setItem("userId", data.userId);
-        document.cookie = `userId=${data.userId}; path=/; max-age=2592000; SameSite=Lax`;
+        const isHttps = typeof window !== "undefined" && window.location.protocol === "https:";
+        document.cookie = `userId=${encodeURIComponent(data.userId)}; path=/; max-age=2592000; SameSite=Lax${isHttps ? "; Secure" : ""}`;
       }
 
       // Direct API response binding

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -8,6 +8,33 @@ import { User, Lock, Eye, EyeOff, X, Loader2 } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
+
+  // Auto-redirect if user is already authenticated (unless explicitly logging out or switching)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const searchParams = new URLSearchParams(window.location.search);
+    const isExplicitLogout = searchParams.get("logout") === "true" || searchParams.get("switch") === "true";
+
+    if (isExplicitLogout) {
+      localStorage.removeItem("userId");
+      document.cookie = "userId=; path=/; max-age=0; SameSite=Lax";
+      return;
+    }
+
+    const storedUserId = localStorage.getItem("userId")?.trim() || null;
+    const cookieMatch = document.cookie
+      .split("; ")
+      .find((row) => row.startsWith("userId="));
+    const cookieUserId = cookieMatch ? decodeURIComponent(cookieMatch.split("=")[1] || "").trim() : null;
+
+    const effectiveId = storedUserId || cookieUserId;
+    if (effectiveId) {
+      localStorage.setItem("userId", effectiveId);
+      const isHttps = window.location.protocol === "https:";
+      document.cookie = `userId=${encodeURIComponent(effectiveId)}; path=/; max-age=2592000; SameSite=Lax${isHttps ? "; Secure" : ""}`;
+      router.replace("/dashboard");
+    }
+  }, [router]);
 
   // Login form state
   const [identifier, setIdentifier] = useState("");
@@ -64,7 +91,8 @@ export default function LoginPage() {
       // Save user ID to localStorage and cookie for middleware
       if (data.user && data.user.userId) {
         localStorage.setItem("userId", data.user.userId);
-        document.cookie = `userId=${data.user.userId}; path=/; max-age=2592000; SameSite=Lax`;
+        const isHttps = typeof window !== "undefined" && window.location.protocol === "https:";
+        document.cookie = `userId=${encodeURIComponent(data.user.userId)}; path=/; max-age=2592000; SameSite=Lax${isHttps ? "; Secure" : ""}`;
       }
 
       // Login success -> redirect to dashboard

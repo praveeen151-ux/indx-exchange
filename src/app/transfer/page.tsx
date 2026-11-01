@@ -56,11 +56,15 @@ export default function TransferPage() {
         if (!data) return;
         if (data.success && data.wallet) {
           setWalletInfo(data.wallet);
-        } else {
+        } else if (data.blocked) {
           clearAuthAndRedirect();
+        } else {
+          console.warn("Failed to load user wallet:", data.message);
         }
       })
-      .catch(() => clearAuthAndRedirect());
+      .catch((err) => {
+        console.error("Fetch profile error:", err);
+      });
   };
 
   useEffect(() => {

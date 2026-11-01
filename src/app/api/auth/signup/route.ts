@@ -140,7 +140,7 @@ export async function POST(req: NextRequest) {
       smsError = "Twilio credentials missing in environment variables.";
     }
 
-    return NextResponse.json(
+    const response = NextResponse.json(
       {
         success: true,
         userId: userObj.userId,
@@ -154,6 +154,16 @@ export async function POST(req: NextRequest) {
       },
       { status: 201 }
     );
+
+    // Persist session cookie on the server response (30 days)
+    response.cookies.set("userId", userObj.userId, {
+      path: "/",
+      maxAge: 30 * 24 * 60 * 60,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+    });
+
+    return response;
   } catch (error: any) {
     console.error("Signup Error:", error);
     return NextResponse.json(

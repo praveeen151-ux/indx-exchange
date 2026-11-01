@@ -45,8 +45,10 @@ export default function DashboardPage() {
           setWalletInfo(data.wallet);
           const origin = typeof window !== "undefined" ? window.location.origin : "https://indxexchange.com";
           setReferUrl(`${origin}/signup?ref=${data.user.userId}`);
-        } else {
+        } else if (data.blocked) {
           clearAuthAndRedirect();
+        } else {
+          console.warn("Failed to load user profile:", data.message);
         }
       })
       .catch((err) => {
