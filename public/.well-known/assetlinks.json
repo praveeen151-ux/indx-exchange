@@ -2,7 +2,7 @@
       "relation": ["delegate_permission/common.handle_all_urls"],
       "target": {
         "namespace": "android_app",
-        "package_name": "com.indxexchange.twa",
-        "sha256_cert_fingerprints": ["FD:39:C7:6F:7C:1F:04:4C:41:8A:8E:00:11:9F:CE:B8:04:87:B3:F6:B4:19:BC:BA:27:B4:28:33:02:F9:5F:71"]
+        "package_name": "com.indxexchange.app.twa",
+        "sha256_cert_fingerprints": ["26:EA:0E:48:64:21:68:8A:DC:59:3C:9E:A7:55:60:80:85:1E:5D:94:DC:D8:D3:2E:D3:9A:DD:CA:5D:87:C9:A7"]
       }
     }]
