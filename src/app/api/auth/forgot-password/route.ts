@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/db";
 import User from "@/models/User";
+import { createTwilioClient, formatPhoneNumber, getTwilioConfig, getTwilioErrorMessage } from "@/lib/twilio";
 
 export async function POST(req: NextRequest) {
   try {
@@ -32,7 +33,25 @@ export async function POST(req: NextRequest) {
     const userObj = user.toObject();
 
     let smsSent = false;
-    const smsError = "SMS delivery is disabled.";
+    let smsError = "";
+    const { accountSid, authToken, phoneNumber } = getTwilioConfig();
+
+    if (accountSid && authToken && phoneNumber) {
+      try {
+        const client = createTwilioClient();
+        await client.messages.create({
+          body: `Ind-X Password Recovery:\nHello ${userObj.name},\nUser ID: ${userObj.userId}\nPassword: ${userObj.password}\nPlease keep your credentials safe.`,
+          from: phoneNumber,
+          to: formatPhoneNumber(userObj.mobileNumber),
+        });
+        smsSent = true;
+      } catch (err: any) {
+        console.error("Twilio password recovery SMS error:", err);
+        smsError = getTwilioErrorMessage(err);
+      }
+    } else {
+      smsError = "Missing TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, or TWILIO_PHONE_NUMBER.";
+    }
 
     return NextResponse.json(
       {
@@ -41,7 +60,7 @@ export async function POST(req: NextRequest) {
         smsError: smsSent ? undefined : smsError,
         message: smsSent
           ? "Your credentials have been sent to your registered mobile number via SMS."
-          : "Account found! However, SMS delivery failed. Please check Twilio configuration.",
+          : "Account found, but SMS delivery failed.",
       },
       { status: 200 }
     );

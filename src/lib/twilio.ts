@@ -16,6 +16,7 @@ export function getTwilioConfig() {
     accountSid: process.env.TWILIO_ACCOUNT_SID?.trim(),
     authToken: process.env.TWILIO_AUTH_TOKEN?.trim(),
     verifyServiceSid: process.env.TWILIO_VERIFY_SERVICE_SID?.trim(),
+    phoneNumber: process.env.TWILIO_PHONE_NUMBER?.trim(),
   };
 }
 

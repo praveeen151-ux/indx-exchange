@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/db";
 import User from "@/models/User";
 import Wallet from "@/models/Wallet";
+import { createTwilioClient, formatPhoneNumber, getTwilioConfig, getTwilioErrorMessage } from "@/lib/twilio";
 
 // Helper function to generate unique User ID (e.g. IDX + 6 digits)
 async function generateUniqueUserId(): Promise<string> {
@@ -97,9 +98,26 @@ export async function POST(req: NextRequest) {
 
     const userObj = newUser.toObject();
 
-    // SMS delivery is not used by signup.
     let smsSent = false;
-    const smsError = "SMS delivery is disabled.";
+    let smsError = "";
+    const { accountSid, authToken, phoneNumber } = getTwilioConfig();
+
+    if (accountSid && authToken && phoneNumber) {
+      try {
+        const client = createTwilioClient();
+        await client.messages.create({
+          body: `Welcome to Ind-X, ${userObj.name}!\nYour account is created.\nUser ID: ${userObj.userId}\nPassword: ${generatedPassword}\nPlease keep your credentials safe.`,
+          from: phoneNumber,
+          to: formatPhoneNumber(cleanMobile),
+        });
+        smsSent = true;
+      } catch (err: any) {
+        console.error("Twilio signup SMS error:", err);
+        smsError = getTwilioErrorMessage(err);
+      }
+    } else {
+      smsError = "Missing TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, or TWILIO_PHONE_NUMBER.";
+    }
 
     const response = NextResponse.json(
       {
