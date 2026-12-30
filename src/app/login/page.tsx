@@ -139,8 +139,8 @@ export default function LoginPage() {
         });
       } else {
         setForgotStatus({
-          type: "success",
-          message: data.message,
+          type: data.smsSent ? "success" : "error",
+          message: data.smsSent ? data.message : (data.smsError || data.message),
         });
       }
     } catch (err: any) {

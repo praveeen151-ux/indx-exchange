@@ -2,19 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/db";
 import User from "@/models/User";
 import Wallet from "@/models/Wallet";
-import twilio from "twilio";
-
-// Helper function to format phone number to E.164 standard required by Twilio
-function formatPhoneNumber(phone: string): string {
-  const cleaned = phone.replace(/[^\d+]/g, "");
-  if (cleaned.startsWith("+")) {
-    return cleaned;
-  }
-  if (cleaned.length === 10) {
-    return `+91${cleaned}`;
-  }
-  return `+${cleaned}`;
-}
 
 // Helper function to generate unique User ID (e.g. IDX + 6 digits)
 async function generateUniqueUserId(): Promise<string> {
@@ -110,35 +97,9 @@ export async function POST(req: NextRequest) {
 
     const userObj = newUser.toObject();
 
-    // Send SMS via Twilio
+    // SMS delivery is not used by signup.
     let smsSent = false;
-    let smsError = "";
-
-    const accountSid = process.env.TWILIO_ACCOUNT_SID;
-    const authToken = process.env.TWILIO_AUTH_TOKEN;
-    const twilioPhone = process.env.TWILIO_PHONE_NUMBER;
-
-    if (accountSid && authToken && twilioPhone) {
-      try {
-        const client = twilio(accountSid, authToken);
-        const formattedTo = formatPhoneNumber(cleanMobile);
-        const smsMessage = `Welcome to Ind-X, ${userObj.name}!\nYour account is created.\nUser ID: ${userObj.userId}\nPassword: ${generatedPassword}\nPlease keep your credentials safe.`;
-
-        await client.messages.create({
-          body: smsMessage,
-          from: twilioPhone,
-          to: formattedTo,
-        });
-
-        smsSent = true;
-      } catch (err: any) {
-        console.error("Twilio SMS Error:", err);
-        smsError = err?.message || "Failed to send SMS via Twilio";
-      }
-    } else {
-      console.warn("Twilio credentials not configured properly in .env");
-      smsError = "Twilio credentials missing in environment variables.";
-    }
+    const smsError = "SMS delivery is disabled.";
 
     const response = NextResponse.json(
       {

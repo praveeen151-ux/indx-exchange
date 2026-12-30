@@ -3,7 +3,7 @@ import { connectToDatabase } from "@/lib/db";
 import User from "@/models/User";
 import Wallet from "@/models/Wallet";
 import Transaction from "@/models/Transaction";
-import { createTwilioClient, formatPhoneNumber, getTwilioConfig } from "@/lib/twilio";
+import { createTwilioClient, formatPhoneNumber, getTwilioConfig, getTwilioErrorMessage } from "@/lib/twilio";
 
 export async function POST(req: NextRequest) {
   try {
@@ -49,32 +49,29 @@ export async function POST(req: NextRequest) {
       }
 
       const { verifyServiceSid } = getTwilioConfig();
-      if (verifyServiceSid) {
-        try {
-          const client = createTwilioClient();
-          const check = await client.verify.v2
-            .services(verifyServiceSid)
-            .verificationChecks.create({
-              to: formatPhoneNumber(sender.mobileNumber),
-              code: String(verificationCode),
-            });
-          if (check.status !== "approved") {
-            return NextResponse.json({ success: false, message: "Invalid or expired OTP code." }, { status: 400 });
-          }
-        } catch (err: any) {
-          console.error("Twilio Verify check error:", err);
-          return NextResponse.json(
-            { success: false, message: err?.message || "OTP verification failed." },
-            { status: 400 }
-          );
+      if (!verifyServiceSid) {
+        return NextResponse.json(
+          { success: false, message: "Twilio Verify is not configured." },
+          { status: 500 }
+        );
+      }
+      try {
+        const client = createTwilioClient();
+        const check = await client.verify.v2
+          .services(verifyServiceSid)
+          .verificationChecks.create({
+            to: formatPhoneNumber(sender.mobileNumber),
+            code: String(verificationCode),
+          });
+        if (check.status !== "approved") {
+          return NextResponse.json({ success: false, message: "Invalid or expired OTP code." }, { status: 400 });
         }
-      } else {
-        if (sender.otpCode !== verificationCode) {
-          return NextResponse.json({ success: false, message: "Invalid OTP code." }, { status: 400 });
-        }
-        if (sender.otpExpiry && new Date() > sender.otpExpiry) {
-          return NextResponse.json({ success: false, message: "OTP code has expired." }, { status: 400 });
-        }
+      } catch (err: any) {
+        console.error("Twilio Verify check error:", err);
+        return NextResponse.json(
+          { success: false, message: getTwilioErrorMessage(err) },
+          { status: 400 }
+        );
       }
       // Clear OTP after successful verification
       sender.otpCode = "";
