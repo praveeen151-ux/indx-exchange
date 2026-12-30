@@ -1,19 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/db";
 import User from "@/models/User";
-import twilio from "twilio";
-
-// Helper function to format phone number to E.164 standard required by Twilio
-function formatPhoneNumber(phone: string): string {
-  const cleaned = phone.replace(/[^\d+]/g, "");
-  if (cleaned.startsWith("+")) {
-    return cleaned;
-  }
-  if (cleaned.length === 10) {
-    return `+91${cleaned}`;
-  }
-  return `+${cleaned}`;
-}
+import {
+  createTwilioClient,
+  formatPhoneNumber,
+  getTwilioConfig,
+} from "@/lib/twilio";
 
 export async function POST(req: NextRequest) {
   try {
@@ -30,24 +22,48 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: "User not found" }, { status: 404 });
     }
 
-    // Generate 6 digit OTP
-    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
-    const otpExpiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    const { verifyServiceSid } = getTwilioConfig();
+    const formattedPhone = formatPhoneNumber(user.mobileNumber);
 
-    user.otpCode = otpCode;
-    user.otpExpiry = otpExpiry;
-    await user.save();
-
-    // Send SMS via Twilio
-    const accountSid = process.env.TWILIO_ACCOUNT_SID;
-    const authToken = process.env.TWILIO_AUTH_TOKEN;
-    const twilioPhone = process.env.TWILIO_PHONE_NUMBER;
-
-    if (accountSid && authToken && twilioPhone) {
+    if (verifyServiceSid) {
       try {
-        const client = twilio(accountSid, authToken);
-        const formattedPhone = formatPhoneNumber(user.mobileNumber);
+        const client = createTwilioClient();
+        await client.verify.v2.services(verifyServiceSid).verifications.create({
+          to: formattedPhone,
+          channel: "sms",
+        });
+        user.otpCode = "";
+        user.otpExpiry = undefined;
+        await user.save();
+      } catch (err: any) {
+        console.error("Twilio Verify Error in Transfer OTP:", err);
+        return NextResponse.json(
+          { success: false, message: err?.message || "Failed to send OTP SMS. Please try again later." },
+          { status: 500 }
+        );
+      }
+    } else {
+      const accountSid = process.env.TWILIO_ACCOUNT_SID;
+      const authToken = process.env.TWILIO_AUTH_TOKEN;
+      const twilioPhone = process.env.TWILIO_PHONE_NUMBER;
 
+      if (!accountSid || !authToken || !twilioPhone) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Twilio configuration is incomplete. Set TWILIO_VERIFY_SERVICE_SID or TWILIO_PHONE_NUMBER.",
+          },
+          { status: 500 }
+        );
+      }
+
+      try {
+        const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+        user.otpCode = otpCode;
+        user.otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
+        await user.save();
+
+        const client = createTwilioClient();
         await client.messages.create({
           body: `Your Index Exchange verification code is: ${otpCode}. It expires in 10 minutes.`,
           from: twilioPhone,
@@ -55,12 +71,11 @@ export async function POST(req: NextRequest) {
         });
       } catch (err: any) {
         console.error("Twilio SMS Error in Transfer OTP:", err);
-        return NextResponse.json({ success: false, message: "Failed to send OTP SMS. Please try again later." }, { status: 500 });
+        return NextResponse.json(
+          { success: false, message: err?.message || "Failed to send OTP SMS. Please try again later." },
+          { status: 500 }
+        );
       }
-    } else {
-      console.warn("Twilio credentials not configured. OTP generated but not sent via SMS.");
-      // In development, you might want to return it or just fail
-      return NextResponse.json({ success: false, message: "SMS Gateway not configured." }, { status: 500 });
     }
 
     return NextResponse.json({ success: true, message: "OTP sent successfully" });
